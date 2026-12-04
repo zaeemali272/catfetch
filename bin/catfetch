@@ -145,15 +145,9 @@ printf '%s\n' "$OUTPUT"
     local up=$((TOTAL_LINES + 1))
     local buf=$'\0337\033[?25l'
     buf+=$'\033['"${up}"$'A'
-    local row=0
     while IFS= read -r line; do
-      if [[ "$row" -eq 0 ]]; then
-        buf+=$'\033[1C'"${line}"$'\n'
-      else
-        # Clear 32-col cat area before drawing frame line (avoids leftover pixels)
-        buf+=$'\033[1C                                \033[32D'"${line}"$'\n'
-      fi
-      row=$((row + 1))
+      # Clear 32-col cat area before drawing frame line (stops at col 33, before right panel at col 36)
+      buf+=$'\033[1C                                \033[32D'"${line}"$'\n'
     done < "$frame_file"
     buf+=$'\0338\033[?25h'
     printf '%s' "$buf" > /dev/tty 2>/dev/null || exit 0
