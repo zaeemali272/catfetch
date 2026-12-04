@@ -131,7 +131,7 @@ fi
 
 OUTPUT="$(fastfetch --pipe false --config "$CONFIG_FILE" \
   --logo-type file-raw --logo "${FRAMES[0]}" \
-  "${EXTRA_ARGS[@]}")"
+  "${EXTRA_ARGS[@]}" | sed -E 's/\(R\)//g; s/ Core\(TM\)//g; s/\(TM\)//g')"
 [[ -n "$TMP_CFG" ]] && rm -f "$TMP_CFG"
 
 TOTAL_LINES="$(printf '%s\n' "$OUTPUT" | wc -l)"
@@ -158,9 +158,9 @@ fi
     printf '%s' "$buf" > /dev/tty 2>/dev/null || exit 0
   }
 
-  for f in "${FRAMES[1]}" "${FRAMES[2]}" "${FRAMES[3]}" "${FRAMES[0]}"; do
+  for f in "${FRAMES[1]}" "${FRAMES[0]}"; do
     draw_bg_frame "$f"
-    sleep 0.22
+    sleep 0.25
   done
 ) </dev/null >/dev/null 2>&1 &
 disown 2>/dev/null || true
