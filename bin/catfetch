@@ -119,7 +119,7 @@ fi
     local frame_file="$1"
     local up=$((TOTAL_LINES + PROMPT_LINES))
     local buf=$'\0337\033[?25l'
-    buf+=$'\033['"${up}"$'A\033[1B'
+    buf+=$'\033['"${up}"$'A'
     while IFS= read -r line; do
       buf+=$'\033[1C'"${line}"$'\n'
     done < "$frame_file"
