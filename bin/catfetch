@@ -137,22 +137,23 @@ OUTPUT="$(fastfetch --pipe false --config "$CONFIG_FILE" \
 TOTAL_LINES="$(printf '%s\n' "$OUTPUT" | wc -l)"
 printf '%s\n' "$OUTPUT"
 
-# Detect prompt height (Starship multi-line prompt = 2 lines, single-line = 1)
-PROMPT_LINES=1
-if [[ -n "${STARSHIP_SHELL:-}" || "${SHELL:-}" == *fish* ]]; then
-  PROMPT_LINES=2
-fi
-
 # Animate in the background so the shell prompt appears instantly
 (
   sleep 0.12
   draw_bg_frame() {
     local frame_file="$1"
-    local up=$((TOTAL_LINES + PROMPT_LINES))
+    local up=$((TOTAL_LINES + 1))
     local buf=$'\0337\033[?25l'
     buf+=$'\033['"${up}"$'A'
+    local row=0
     while IFS= read -r line; do
-      buf+=$'\033[1C'"${line}"$'\n'
+      if [[ "$row" -eq 0 ]]; then
+        buf+=$'\033[1C'"${line}"$'\n'
+      else
+        # Clear 32-col cat area before drawing frame line (avoids leftover pixels)
+        buf+=$'\033[1C                                \033[32D'"${line}"$'\n'
+      fi
+      ((row++))
     done < "$frame_file"
     buf+=$'\0338\033[?25h'
     printf '%s' "$buf" > /dev/tty 2>/dev/null || exit 0
