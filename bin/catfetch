@@ -99,7 +99,7 @@ if [[ "$ANIMATE" -eq 0 ]]; then
     "${EXTRA_ARGS[@]}"
 fi
 
-OUTPUT="$(fastfetch --config "$CONFIG_FILE" \
+OUTPUT="$(fastfetch --pipe false --config "$CONFIG_FILE" \
   --logo-type file-raw --logo "${FRAMES[0]}" \
   "${EXTRA_ARGS[@]}")"
 
