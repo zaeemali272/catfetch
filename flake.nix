@@ -25,6 +25,7 @@
               cp bin/catfetch $out/bin/catfetch
               chmod +x $out/bin/catfetch
               cp config/config.jsonc $out/share/catfetch/
+              cp -r cats $out/share/catfetch/cats
               cp shell/catfetch.fish $out/share/fish/vendor_conf.d/catfetch.fish
 
               wrapProgram $out/bin/catfetch \

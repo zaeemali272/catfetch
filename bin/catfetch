@@ -15,6 +15,15 @@ else
   CFG_DIR="$REPO_ROOT/config"
 fi
 
+# Resolve cats frames directory
+if [[ -d "$CFG_DIR/cats" ]]; then
+  CATS_DIR="$CFG_DIR/cats"
+elif [[ -d "$REPO_ROOT/share/catfetch/cats" ]]; then
+  CATS_DIR="$REPO_ROOT/share/catfetch/cats"
+else
+  CATS_DIR="$REPO_ROOT/cats"
+fi
+
 CONFIG_FILE="$CFG_DIR/config.jsonc"
 CAT_STYLE="${CATFETCH_CAT:-random}"
 ANIMATE=1
@@ -54,17 +63,17 @@ while [[ $# -gt 0 ]]; do
       ;;
     -h|--help)
       cat <<'EOF'
-catfetch - Animated ASCII cat system fetch for Zenith OS
+catfetch - Animated pixel-art cat system fetch for Zenith OS
 
 Usage: catfetch [options] [-- fastfetch-args...]
 
 Options:
-  --cat <random|sit|loaf|play>   Choose cat animation style (default: random)
-  --animate                      Force animated cat playback (default on TTY)
-  --static                       Disable animation (print final frame immediately)
-  --no-theme                     Use default colors instead of active Zenith scheme
-  -c, --config <path>            Use a custom fastfetch config file
-  -h, --help                     Show this help message
+  --cat <random|ginger|tuxedo|siamese>   Choose pixel-art cat (default: random)
+  --animate                              Force animated cat playback (default on TTY)
+  --static                               Disable animation (print final frame immediately)
+  --no-theme                             Use default colors instead of active Zenith scheme
+  -c, --config <path>                    Use a custom fastfetch config file
+  -h, --help                             Show this help message
 EOF
       exit 0
       ;;
@@ -77,8 +86,19 @@ done
 
 # Pick random cat style if requested
 if [[ "$CAT_STYLE" == "random" ]]; then
-  STYLES=(sit loaf play)
+  STYLES=(ginger tuxedo siamese)
   CAT_STYLE="${STYLES[$((RANDOM % ${#STYLES[@]}))]}"
+fi
+
+CAT_DIR="$CATS_DIR/$CAT_STYLE"
+if [[ ! -d "$CAT_DIR" ]]; then
+  CAT_DIR="$CATS_DIR/ginger"
+fi
+
+mapfile -t FRAMES < <(printf '%s\n' "$CAT_DIR"/frame_*.ansi | sort)
+if [[ ${#FRAMES[@]} -eq 0 ]]; then
+  echo "catfetch: no frames found in $CAT_DIR" >&2
+  exit 1
 fi
 
 # Read active Zenith color scheme if available
@@ -90,188 +110,6 @@ if [[ "$SYNC_THEME" -eq 1 && -f "$SCHEME_FILE" ]]; then
   TERTIARY_HEX="$(sed -n 's/^[[:space:]]*tertiary[[:space:]]*=[[:space:]]*"\([0-9a-fA-F]\{6\}\)".*/\1/p' "$SCHEME_FILE" | head -n 1 || true)"
 fi
 
-C1="${PRIMARY_HEX:+#$PRIMARY_HEX}"
-C2="${TERTIARY_HEX:+#$TERTIARY_HEX}"
-C1="${C1:-magenta}"
-C2="${C2:-blue}"
-
-# Convert 6-char hex to ANSI 24-bit foreground escape if available
-hex_fg() {
-  local hex="$1"
-  if [[ "$hex" =~ ^[0-9a-fA-F]{6}$ ]]; then
-    printf '\033[38;2;%d;%d;%dm' "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"
-  else
-    printf '\033[35m'
-  fi
-}
-
-CAT_COL="$(hex_fg "${PRIMARY_HEX:-}")"
-ACCENT_COL="$(hex_fg "${TERTIARY_HEX:-}")"
-RST=$'\033[0m'
-
-# Fixed-width (21 cols) x fixed-height (10 lines) animation frames
-# Using consistent dimensions so in-place animation never shifts the right panel.
-get_frames() {
-  case "$1" in
-    loaf)
-      FRAME_COUNT=4
-      F0=(
-        "                     "
-        "     /\\_____/\\       "
-        "    /  o   o  \\      "
-        "   ( ==  ^  == )     "
-        "    )         (      "
-        "   (           )     "
-        "  ( (  )   (  ) )    "
-        " (__(__)___(__)__)   "
-        "      ~ loaf ~       "
-        "                     "
-      )
-      F1=(
-        "                     "
-        "     /\\_____/\\       "
-        "    /  -   -  \\      "
-        "   ( ==  ^  == )     "
-        "    )         (      "
-        "   (           )     "
-        "  ( (  )   (  ) )    "
-        " (__(__)___(__)__)   "
-        "      ~ blink ~      "
-        "                     "
-      )
-      F2=(
-        "          z          "
-        "     /\\_____/\\  z    "
-        "    /  -   -  \\      "
-        "   ( ==  w  == )     "
-        "    )         (      "
-        "   (           )     "
-        "  ( (  )   (  ) )    "
-        " (__(__)___(__)__)   "
-        "      ~ purr ~       "
-        "                     "
-      )
-      F3=(
-        "                     "
-        "     /\\_____/\\       "
-        "    /  ^   ^  \\      "
-        "   ( ==  w  == )     "
-        "    )         (      "
-        "   (           )     "
-        "  ( (  )   (  ) )    "
-        " (__(__)___(__)__)   "
-        "      ~ cozy ~       "
-        "                     "
-      )
-      ;;
-    play)
-      FRAME_COUNT=4
-      F0=(
-        "       /\\_/\\         "
-        "      ( o.o )  *     "
-        "       > ^ <         "
-        "      /  ~  \\        "
-        "     |  | |  |       "
-        "     \\__|_|__/       "
-        "       /   \\         "
-        "      (_/ \\_)        "
-        "     ~ pounce ~      "
-        "                     "
-      )
-      F1=(
-        "       /\\_/\\   ~♡    "
-        "      ( ^.^ )        "
-        "       > w <         "
-        "     _/  ~  \\_       "
-        "    (   | |   )      "
-        "     \\__|_|__/       "
-        "       /   \\         "
-        "      (_/ \\_)        "
-        "      ~ happy ~      "
-        "                     "
-      )
-      F2=(
-        "      /\\_/\\          "
-        "     ( o.o )   *     "
-        "      > ^ <          "
-        "     /  ~  \\__       "
-        "    |  | |   _)      "
-        "     \\__|_|__/       "
-        "       /   \\         "
-        "      (_/ \\_)        "
-        "      ~ wave ~       "
-        "                     "
-      )
-      F3=(
-        "       /\\_/\\   ♡     "
-        "      ( -.- )        "
-        "       > ^ <         "
-        "      /  ~  \\        "
-        "     |  | |  |       "
-        "     \\__|_|__/       "
-        "       /   \\         "
-        "      (_/ \\_)        "
-        "      ~ nyaa ~       "
-        "                     "
-      )
-      ;;
-    *)
-      # Default: sit (tail wag + ear twitch + blink)
-      FRAME_COUNT=4
-      F0=(
-        "      /\\             "
-        "     (  )    /\\_/\\   "
-        "      \\ \\   ( o.o )  "
-        "       \\ \\___> ^ <   "
-        "        \\        \\   "
-        "        |  |   |  |  "
-        "        |__|___|__|  "
-        "        (__)   (__)  "
-        "       ~ meow ~      "
-        "                     "
-      )
-      F1=(
-        "       /\\            "
-        "      (  )   /\\_/\\   "
-        "       ) )  ( -.- )  "
-        "      / /____> ^ <   "
-        "      \\          \\   "
-        "        |  |   |  |  "
-        "        |__|___|__|  "
-        "        (__)   (__)  "
-        "       ~ blink ~     "
-        "                     "
-      )
-      F2=(
-        "        /\\           "
-        "       (  )  /\\_/\\   "
-        "      ( (   ( ^.^ )  "
-        "       \\ \\___> w <   "
-        "        \\        \\   "
-        "        |  |   |  |  "
-        "        |__|___|__|  "
-        "        (__)   (__)  "
-        "       ~ wag ~       "
-        "                     "
-      )
-      F3=(
-        "       /\\            "
-        "      (  )   /\\_/\\   "
-        "       ) )  ( o.o )  "
-        "      / /____> w <   "
-        "      \\          \\   "
-        "        |  |   |  |  "
-        "        |__|___|__|  "
-        "        (__)   (__)  "
-        "       ~ purr ~      "
-        "                     "
-      )
-      ;;
-  esac
-}
-
-get_frames "$CAT_STYLE"
-
 THEME_ARGS=()
 if [[ -n "$PRIMARY_HEX" ]]; then
   THEME_ARGS+=(--color-keys "#$PRIMARY_HEX")
@@ -280,57 +118,44 @@ if [[ -n "$TERTIARY_HEX" ]]; then
   THEME_ARGS+=(--color-title "#$TERTIARY_HEX")
 fi
 
-# Write initial frame to temp file for Fastfetch alignment
-TMP_LOGO="$(mktemp)"
-trap 'rm -f "$TMP_LOGO"' EXIT
-printf '%s\n' "${F0[@]}" > "$TMP_LOGO"
-
+# Add a labeled caption under the sprite
+LABEL="${CAT_STYLE^}"
 if [[ "$ANIMATE" -eq 0 ]]; then
   exec fastfetch --config "$CONFIG_FILE" "${THEME_ARGS[@]}" \
-    --logo-type file --logo "$TMP_LOGO" --logo-color-1 "$C1" --logo-color-2 "$C2" \
+    --logo-type file-raw --logo "${FRAMES[0]}" \
     "${EXTRA_ARGS[@]}"
 fi
 
-# Render Fastfetch once and capture line count
 OUTPUT="$(fastfetch --config "$CONFIG_FILE" "${THEME_ARGS[@]}" \
-  --logo-type file --logo "$TMP_LOGO" --logo-color-1 "$C1" --logo-color-2 "$C2" \
+  --logo-type file-raw --logo "${FRAMES[0]}" \
   "${EXTRA_ARGS[@]}")"
 
 TOTAL_LINES="$(printf '%s\n' "$OUTPUT" | wc -l)"
+FRAME_LINES="$(wc -l < "${FRAMES[0]}")"
 printf '%s\n' "$OUTPUT"
 
-# Animate the cat block in-place (left padding = 2 cols, top padding = 1 line)
 draw_frame() {
-  local -n arr="$1"
-  local up="$TOTAL_LINES"
-  # Move cursor up to top of Fastfetch output, then down 1 line (top padding)
-  printf '\033[%dA\033[1B' "$up"
-  for i in "${!arr[@]}"; do
-    local line="${arr[$i]}"
-    if [[ "$i" -eq 8 ]]; then
-      printf '\033[2C%s%s%s\n' "$ACCENT_COL" "$line" "$RST"
-    else
-      printf '\033[2C%s%s%s\n' "$CAT_COL" "$line" "$RST"
-    fi
-  done
-  # Return cursor to bottom
-  local rem=$((TOTAL_LINES - 1 - ${#arr[@]}))
+  local frame_file="$1"
+  printf '\033[%dA\033[1B' "$TOTAL_LINES"
+  while IFS= read -r line; do
+    printf '\033[2C%s\n' "$line"
+  done < "$frame_file"
+  local rem=$((TOTAL_LINES - 1 - FRAME_LINES))
   if [[ "$rem" -gt 0 ]]; then
     printf '\033[%dB' "$rem"
   fi
 }
 
-# Hide cursor during brief animation, restore on exit
 printf '\033[?25l'
-trap 'printf "\033[?25h"; rm -f "$TMP_LOGO"' EXIT
+trap 'printf "\033[?25h"' EXIT
 
 for _cycle in 1 2; do
-  for f in F1 F2 F3 F0; do
-    # Stop early if user presses any key
-    if read -r -t 0.22 -n 1 -s </dev/tty 2>/dev/null; then
-      draw_frame F0
+  for frame_file in "${FRAMES[@]}"; do
+    if read -r -t 0.25 -n 1 -s </dev/tty 2>/dev/null; then
+      draw_frame "${FRAMES[0]}"
       exit 0
     fi
-    draw_frame "$f"
+    draw_frame "$frame_file"
   done
 done
+draw_frame "${FRAMES[0]}"
