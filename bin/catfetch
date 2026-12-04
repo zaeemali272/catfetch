@@ -68,7 +68,8 @@ catfetch - Animated pixel-art cat system fetch for Zenith OS
 Usage: catfetch [options] [-- fastfetch-args...]
 
 Options:
-  --cat <random|ginger|tuxedo|siamese>   Choose pixel-art cat (default: random)
+  --cat <random|persian|maine-coon|siamese|ginger|tuxedo>
+                                         Choose cat breed (default: random)
   --animate                              Force animated cat playback (default on TTY)
   --static                               Disable animation (print final frame immediately)
   --no-theme                             Use default colors instead of active Zenith scheme
@@ -86,13 +87,13 @@ done
 
 # Pick random cat style if requested
 if [[ "$CAT_STYLE" == "random" ]]; then
-  STYLES=(ginger tuxedo siamese)
+  STYLES=(persian maine-coon siamese ginger tuxedo)
   CAT_STYLE="${STYLES[$((RANDOM % ${#STYLES[@]}))]}"
 fi
 
 CAT_DIR="$CATS_DIR/$CAT_STYLE"
 if [[ ! -d "$CAT_DIR" ]]; then
-  CAT_DIR="$CATS_DIR/ginger"
+  CAT_DIR="$CATS_DIR/persian"
 fi
 
 mapfile -t FRAMES < <(printf '%s\n' "$CAT_DIR"/frame_*.ansi | sort)
