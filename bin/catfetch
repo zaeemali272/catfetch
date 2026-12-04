@@ -140,9 +140,13 @@ printf '%s\n' "$OUTPUT"
 # Animate in the background so the shell prompt appears instantly
 (
   sleep 0.12
+  PROMPT_OFFSET=1
+  if [[ -n "${STARSHIP_SHELL:-}" || "${SHELL:-}" == *fish* ]]; then
+    PROMPT_OFFSET=2
+  fi
   draw_bg_frame() {
     local frame_file="$1"
-    local up=$((TOTAL_LINES + 1))
+    local up=$((TOTAL_LINES + PROMPT_OFFSET))
     local buf=$'\0337\033[?25l'
     buf+=$'\033['"${up}"$'A'
     while IFS= read -r line; do
@@ -153,9 +157,9 @@ printf '%s\n' "$OUTPUT"
     printf '%s' "$buf" > /dev/tty 2>/dev/null || exit 0
   }
 
-  for f in "${FRAMES[1]}" "${FRAMES[2]}" "${FRAMES[3]}" "${FRAMES[0]}"; do
+  for f in "${FRAMES[1]}" "${FRAMES[0]}" "${FRAMES[1]}" "${FRAMES[0]}"; do
     draw_bg_frame "$f"
-    sleep 0.22
+    sleep 0.25
   done
 ) </dev/null >/dev/null 2>&1 &
 disown 2>/dev/null || true
