@@ -25,7 +25,7 @@
         "elapsed": "cyan",
         "total": "bright_black"
       },
-      "width": 10
+      "width": 6
     },
     "percent": {
       "type": ["bar", "num"]
@@ -57,9 +57,9 @@
     { "type": "terminal", "key": "󰞷 Term   ", "keyColor": "magenta", "format": "{pretty-name}" },
     { "type": "cpu",      "key": "󰍛 CPU    ", "keyColor": "green",   "format": "{name}" },
     { "type": "gpu",      "key": "󰢮 GPU    ", "keyColor": "yellow",  "format": "{vendor} {name}" },
-    { "type": "memory",   "key": "󰘚 Memory ", "keyColor": "blue" },
-    { "type": "disk",     "key": "󰋊 Disk   ", "keyColor": "magenta", "hideFS": "tmpfs" },
-    { "type": "battery",  "key": "󰂀 Battery", "keyColor": "cyan" },
+    { "type": "memory",   "key": "󰘚 Memory ", "keyColor": "blue",    "format": "{percentage-bar} {used} / {total} ({percentage})" },
+    { "type": "disk",     "key": "󰋊 Disk   ", "keyColor": "magenta", "hideFS": "tmpfs", "format": "{size-percentage-bar} {size-used} / {size-total} ({size-percentage})" },
+    { "type": "battery",  "key": "󰂀 Battery", "keyColor": "cyan",    "format": "{capacity-bar} {capacity}" },
     "break",
     {
       "type": "custom",

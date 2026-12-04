@@ -93,6 +93,36 @@ if [[ ${#FRAMES[@]} -eq 0 ]]; then
   exit 1
 fi
 
+# Detect the actual calling shell (since bash wrapper would otherwise shadow PPID)
+ACTUAL_SHELL=""
+PARENT_CMD="$(ps -o comm= -p "$PPID" 2>/dev/null | sed 's/^-//' || true)"
+PARENT_CMD="${PARENT_CMD##*/}"
+if [[ -z "$PARENT_CMD" || "$PARENT_CMD" == "agy" || "$PARENT_CMD" == "kitty" ]]; then
+  PARENT_CMD="${SHELL##*/}"
+fi
+if [[ -n "$PARENT_CMD" && "$PARENT_CMD" != "bash" ]]; then
+  case "$PARENT_CMD" in
+    fish)
+      VER="$("$PARENT_CMD" --version 2>/dev/null | sed 's/fish, version //' || true)"
+      ACTUAL_SHELL="fish${VER:+ $VER}"
+      ;;
+    zsh)
+      VER="$("$PARENT_CMD" --version 2>/dev/null | awk '{print $2}' || true)"
+      ACTUAL_SHELL="zsh${VER:+ $VER}"
+      ;;
+    *)
+      ACTUAL_SHELL="$PARENT_CMD"
+      ;;
+  esac
+fi
+
+TMP_CFG=""
+if [[ -n "$ACTUAL_SHELL" && -f "$CONFIG_FILE" ]]; then
+  TMP_CFG="$(mktemp --suffix=.jsonc)"
+  sed "s|\"format\": \"{pretty-name} {version}\"|\"format\": \"$ACTUAL_SHELL\"|" "$CONFIG_FILE" > "$TMP_CFG"
+  CONFIG_FILE="$TMP_CFG"
+fi
+
 if [[ "$ANIMATE" -eq 0 ]]; then
   exec fastfetch --config "$CONFIG_FILE" \
     --logo-type file-raw --logo "${FRAMES[0]}" \
@@ -102,6 +132,7 @@ fi
 OUTPUT="$(fastfetch --pipe false --config "$CONFIG_FILE" \
   --logo-type file-raw --logo "${FRAMES[0]}" \
   "${EXTRA_ARGS[@]}")"
+[[ -n "$TMP_CFG" ]] && rm -f "$TMP_CFG"
 
 TOTAL_LINES="$(printf '%s\n' "$OUTPUT" | wc -l)"
 printf '%s\n' "$OUTPUT"
