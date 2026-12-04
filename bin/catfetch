@@ -148,7 +148,7 @@ printf '%s\n' "$OUTPUT"
     local frame_file="$1"
     local up=$((TOTAL_LINES + PROMPT_OFFSET))
     local buf=$'\0337\033[?25l'
-    buf+=$'\033['"${up}"$'A'
+    buf+=$'\033['"${up}"$'A\r'
     while IFS= read -r line; do
       # Clear 32-col cat area before drawing frame line (stops at col 33, before right panel at col 36)
       buf+=$'\033[1C                                \033[32D'"${line}"$'\n'
