@@ -8,14 +8,24 @@
     }
   },
   "display": {
-    "separator": " │ ",
+    "separator": "  ",
     "color": {
+      "keys": "cyan",
+      "title": "cyan",
       "separator": "dim_white"
     },
     "bar": {
       "char": {
-        "elapsed": "■",
-        "total": "-"
+        "elapsed": "━",
+        "total": "─"
+      },
+      "border": {
+        "left": "",
+        "right": ""
+      },
+      "color": {
+        "elapsed": "cyan",
+        "total": "dim_white"
       },
       "width": 10
     },
@@ -29,40 +39,27 @@
   "modules": [
     {
       "type": "title",
-      "color": {
-        "user": "magenta",
-        "at": "dim_white",
-        "host": "blue"
-      }
+      "format": "󰄛  {user-name}@{host-name}"
     },
     {
-      "type": "custom",
-      "format": "{#magenta}╭─{#} {#bright_white}System{#}"
+      "type": "separator",
+      "string": "─",
+      "outputColor": "dim_white"
     },
-    { "type": "os", "key": "│ 󰌽 OS     ", "keyColor": "blue", "format": "{pretty-name}" },
-    { "type": "host", "key": "│ 󰌢 Host   ", "keyColor": "cyan", "format": "{name}" },
-    { "type": "kernel", "key": "│ 󰒋 Kernel ", "keyColor": "magenta", "format": "{sysname} {release}" },
-    { "type": "uptime", "key": "│ 󱎫 Uptime ", "keyColor": "green" },
-    { "type": "packages", "key": "│ 󰏖 Pkgs   ", "keyColor": "yellow" },
+    { "type": "os",       "key": "󰌽 os ", "format": "{pretty-name}" },
+    { "type": "kernel",   "key": "󰒋 ker", "format": "{release}" },
+    { "type": "uptime",   "key": "󱎫 up " },
+    { "type": "shell",    "key": "󰈺 sh ", "format": "{pretty-name} {version}" },
+    { "type": "wm",       "key": "󱂬 wm ", "format": "{pretty-name}" },
+    { "type": "terminal", "key": "󰞷 trm", "format": "{pretty-name}" },
+    { "type": "cpu",      "key": "󰍛 cpu", "format": "{name}" },
+    { "type": "gpu",      "key": "󰢮 gpu", "format": "{name}" },
+    { "type": "memory",   "key": "󰘚 ram" },
+    { "type": "disk",     "key": "󰋊 dsk", "hideFS": "tmpfs" },
+    { "type": "battery",  "key": "󰂀 bat" },
     {
       "type": "custom",
-      "format": "{#cyan}├─{#} {#bright_white}Environment{#}"
-    },
-    { "type": "shell", "key": "│ 󰈺 Shell  ", "keyColor": "blue", "format": "{pretty-name} {version}" },
-    { "type": "wm", "key": "│ 󱂬 WM     ", "keyColor": "cyan", "format": "{pretty-name}" },
-    { "type": "terminal", "key": "│ 󰞷 Term   ", "keyColor": "magenta", "format": "{pretty-name}" },
-    {
-      "type": "custom",
-      "format": "{#green}├─{#} {#bright_white}Hardware{#}"
-    },
-    { "type": "cpu", "key": "│ 󰍛 CPU    ", "keyColor": "green", "format": "{name}" },
-    { "type": "gpu", "key": "│ 󰢮 GPU    ", "keyColor": "yellow", "format": "{vendor} {name}" },
-    { "type": "memory", "key": "│ 󰘚 Memory ", "keyColor": "blue" },
-    { "type": "disk", "key": "│ 󰋊 Disk   ", "keyColor": "magenta", "hideFS": "tmpfs" },
-    { "type": "battery", "key": "│ 󰂀 Battery", "keyColor": "cyan" },
-    {
-      "type": "custom",
-      "format": "{#blue}╰─{#} {#red}󰄛 {#green}󰄛 {#yellow}󰄛 {#blue}󰄛 {#magenta}󰄛 {#cyan}󰄛 {#white}󰄛 {#bright_black}󰄛{#}"
+      "format": "{#cyan}󰄛 {#blue}󰄛 {#magenta}󰄛 {#green}󰄛 {#yellow}󰄛 {#red}󰄛{#}"
     }
   ]
 }

@@ -15,7 +15,6 @@ else
   CFG_DIR="$REPO_ROOT/config"
 fi
 
-# Resolve cats frames directory
 if [[ -d "$CFG_DIR/cats" ]]; then
   CATS_DIR="$CFG_DIR/cats"
 elif [[ -d "$REPO_ROOT/share/catfetch/cats" ]]; then
@@ -25,12 +24,12 @@ else
 fi
 
 CONFIG_FILE="$CFG_DIR/config.jsonc"
+CUSTOM_CONFIG=0
 CAT_STYLE="${CATFETCH_CAT:-random}"
 ANIMATE=1
 SYNC_THEME=1
 EXTRA_ARGS=()
 
-# Non-interactive output defaults to static
 if [[ ! -t 1 ]]; then
   ANIMATE=0
 fi
@@ -59,6 +58,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     -c|--config)
       CONFIG_FILE="${2:?Missing config path}"
+      CUSTOM_CONFIG=1
       shift 2
       ;;
     -h|--help)
@@ -85,7 +85,6 @@ EOF
   esac
 done
 
-# Pick random cat style if requested
 if [[ "$CAT_STYLE" == "random" ]]; then
   STYLES=(persian maine-coon siamese ginger tuxedo)
   CAT_STYLE="${STYLES[$((RANDOM % ${#STYLES[@]}))]}"
@@ -103,31 +102,95 @@ if [[ ${#FRAMES[@]} -eq 0 ]]; then
 fi
 
 # Read active Zenith color scheme if available
-PRIMARY_HEX=""
-TERTIARY_HEX=""
+scheme_val() {
+  local key="$1"
+  sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*\"\\([0-9a-fA-F]\\{6\\}\\)\".*/\\1/p" "$SCHEME_FILE" | head -n 1 || true
+}
+
+hex_sgr() {
+  local hex="$1"
+  printf '38;2;%d;%d;%d' "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"
+}
+
+TMP_CFG=""
+cleanup() {
+  printf '\033[?25h' 2>/dev/null || true
+  [[ -n "$TMP_CFG" ]] && rm -f "$TMP_CFG"
+}
+trap cleanup EXIT
+
 SCHEME_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scheme/current.lua"
-if [[ "$SYNC_THEME" -eq 1 && -f "$SCHEME_FILE" ]]; then
-  PRIMARY_HEX="$(sed -n 's/^[[:space:]]*primary[[:space:]]*=[[:space:]]*"\([0-9a-fA-F]\{6\}\)".*/\1/p' "$SCHEME_FILE" | head -n 1 || true)"
-  TERTIARY_HEX="$(sed -n 's/^[[:space:]]*tertiary[[:space:]]*=[[:space:]]*"\([0-9a-fA-F]\{6\}\)".*/\1/p' "$SCHEME_FILE" | head -n 1 || true)"
+if [[ "$SYNC_THEME" -eq 1 && "$CUSTOM_CONFIG" -eq 0 && -f "$SCHEME_FILE" ]]; then
+  P="$(scheme_val primary)"
+  S="$(scheme_val secondary)"
+  T="$(scheme_val tertiary)"
+  O="$(scheme_val outline)"
+  E="$(scheme_val error)"
+  FG="$(scheme_val onSurface)"
+  if [[ -n "$P" && -n "$T" ]]; then
+    S="${S:-$P}"
+    O="${O:-889392}"
+    E="${E:-ffb4ab}"
+    FG="${FG:-dde4e3}"
+    P_SGR="$(hex_sgr "$P")"
+    S_SGR="$(hex_sgr "$S")"
+    T_SGR="$(hex_sgr "$T")"
+    O_SGR="$(hex_sgr "$O")"
+    E_SGR="$(hex_sgr "$E")"
+    FG_SGR="$(hex_sgr "$FG")"
+    TMP_CFG="$(mktemp --suffix=.jsonc)"
+    cat > "$TMP_CFG" <<EOF
+{
+  "\$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "padding": { "top": 1, "left": 2, "right": 3 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "keys": "$P_SGR",
+      "title": "$P_SGR",
+      "output": "$FG_SGR",
+      "separator": "$O_SGR"
+    },
+    "bar": {
+      "char": { "elapsed": "━", "total": "─" },
+      "border": { "left": "", "right": "" },
+      "color": { "elapsed": "$P_SGR", "total": "$O_SGR" },
+      "width": 10
+    },
+    "percent": { "type": ["bar", "num"] },
+    "duration": { "abbreviation": true }
+  },
+  "modules": [
+    { "type": "title", "format": "{#$P_SGR}󰄛  {user-name}{#}{#$O_SGR}@{#}{#$T_SGR}{host-name}{#}" },
+    { "type": "separator", "string": "─", "outputColor": "$O_SGR" },
+    { "type": "os",       "key": "󰌽 os ", "keyColor": "$P_SGR", "format": "{pretty-name}" },
+    { "type": "kernel",   "key": "󰒋 ker", "keyColor": "$T_SGR", "format": "{release}" },
+    { "type": "uptime",   "key": "󱎫 up ", "keyColor": "$S_SGR" },
+    { "type": "shell",    "key": "󰈺 sh ", "keyColor": "$P_SGR", "format": "{pretty-name} {version}" },
+    { "type": "wm",       "key": "󱂬 wm ", "keyColor": "$T_SGR", "format": "{pretty-name}" },
+    { "type": "terminal", "key": "󰞷 trm", "keyColor": "$S_SGR", "format": "{pretty-name}" },
+    { "type": "cpu",      "key": "󰍛 cpu", "keyColor": "$P_SGR", "format": "{name}" },
+    { "type": "gpu",      "key": "󰢮 gpu", "keyColor": "$T_SGR", "format": "{name}" },
+    { "type": "memory",   "key": "󰘚 ram", "keyColor": "$P_SGR" },
+    { "type": "disk",     "key": "󰋊 dsk", "keyColor": "$T_SGR", "hideFS": "tmpfs" },
+    { "type": "battery",  "key": "󰂀 bat", "keyColor": "$S_SGR" },
+    { "type": "custom",   "format": "{#$P_SGR}󰄛 {#$S_SGR}󰄛 {#$T_SGR}󰄛 {#$E_SGR}󰄛 {#$O_SGR}󰄛 {#$FG_SGR}󰄛{#}" }
+  ]
+}
+EOF
+    CONFIG_FILE="$TMP_CFG"
+  fi
 fi
 
-THEME_ARGS=()
-if [[ -n "$PRIMARY_HEX" ]]; then
-  THEME_ARGS+=(--color-keys "#$PRIMARY_HEX")
-fi
-if [[ -n "$TERTIARY_HEX" ]]; then
-  THEME_ARGS+=(--color-title "#$TERTIARY_HEX")
-fi
-
-# Add a labeled caption under the sprite
-LABEL="${CAT_STYLE^}"
 if [[ "$ANIMATE" -eq 0 ]]; then
-  exec fastfetch --config "$CONFIG_FILE" "${THEME_ARGS[@]}" \
+  exec fastfetch --config "$CONFIG_FILE" \
     --logo-type file-raw --logo "${FRAMES[0]}" \
     "${EXTRA_ARGS[@]}"
 fi
 
-OUTPUT="$(fastfetch --config "$CONFIG_FILE" "${THEME_ARGS[@]}" \
+OUTPUT="$(fastfetch --config "$CONFIG_FILE" \
   --logo-type file-raw --logo "${FRAMES[0]}" \
   "${EXTRA_ARGS[@]}")"
 
@@ -148,7 +211,6 @@ draw_frame() {
 }
 
 printf '\033[?25l'
-trap 'printf "\033[?25h"' EXIT
 
 for _cycle in 1 2; do
   for frame_file in "${FRAMES[@]}"; do
