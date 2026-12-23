@@ -23,6 +23,14 @@ else
   CATS_DIR="$REPO_ROOT/cats"
 fi
 
+# Every breed shipped in cats/. Keep in sync with cats/ (tests/test_breeds.py).
+STYLES=(
+  persian maine-coon siamese ginger tuxedo calico
+  british-shorthair scottish-fold bengal ragdoll sphynx russian-blue
+  norwegian-forest abyssinian burmese devon-rex manx turkish-van
+  savannah himalayan tonkinese balinese cornish-rex birman ocicat
+)
+
 CONFIG_FILE="$CFG_DIR/config.jsonc"
 CAT_STYLE="${CATFETCH_CAT:-random}"
 ANIMATE=1
@@ -31,6 +39,30 @@ EXTRA_ARGS=()
 if [[ ! -t 1 ]]; then
   ANIMATE=0
 fi
+
+usage() {
+  cat <<'EOF'
+catfetch - Animated pixel-art cat system fetch for Zenith OS
+
+Usage: catfetch [options] [-- fastfetch-args...]
+
+Options:
+  --cat <breed|random>   Choose cat breed (default: random).
+                         Names are forgiving: "British Shorthair",
+                         british_shorthair and british all work.
+  --list-cats            List every available breed, one per line
+  --animate              Force animated cat playback (default on TTY)
+  --static               Disable animation (print final frame immediately)
+  -c, --config <path>    Use a custom fastfetch config file
+  -h, --help             Show this help message
+
+Breeds:
+  persian  maine-coon  siamese  ginger  tuxedo  calico
+  british-shorthair  scottish-fold  bengal  ragdoll  sphynx  russian-blue
+  norwegian-forest  abyssinian  burmese  devon-rex  manx  turkish-van
+  savannah  himalayan  tonkinese  balinese  cornish-rex  birman  ocicat
+EOF
+}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -41,6 +73,10 @@ while [[ $# -gt 0 ]]; do
     --cat=*)
       CAT_STYLE="${1#--cat=}"
       shift
+      ;;
+    --list-cats)
+      printf '%s\n' "${STYLES[@]}"
+      exit 0
       ;;
     --static)
       ANIMATE=0
@@ -55,19 +91,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      cat <<'EOF'
-catfetch - Animated pixel-art cat system fetch for Zenith OS
-
-Usage: catfetch [options] [-- fastfetch-args...]
-
-Options:
-  --cat <random|persian|maine-coon|siamese|ginger|tuxedo|calico>
-                                         Choose cat breed (default: random)
-  --animate                              Force animated cat playback (default on TTY)
-  --static                               Disable animation (print final frame immediately)
-  -c, --config <path>                    Use a custom fastfetch config file
-  -h, --help                             Show this help message
-EOF
+      usage
       exit 0
       ;;
     *)
@@ -77,21 +101,49 @@ EOF
   esac
 done
 
+# Normalise "British Shorthair" / british_shorthair / BRITISH -> slug, and
+# accept a few short aliases. Unknown breeds are an error, not a silent
+# fallback to a different cat than the one asked for.
+normalise_cat() {
+  local name
+  name="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr ' _' '--')"
+  case "$name" in
+    ginger-tabby)        name="ginger" ;;
+    mainecoon)           name="maine-coon" ;;
+    british)             name="british-shorthair" ;;
+    scottish)            name="scottish-fold" ;;
+    russian)             name="russian-blue" ;;
+    norwegian|forest)    name="norwegian-forest" ;;
+    turkish)             name="turkish-van" ;;
+    devon)               name="devon-rex" ;;
+    cornish)             name="cornish-rex" ;;
+  esac
+  printf '%s' "$name"
+}
+
+CAT_STYLE="$(normalise_cat "$CAT_STYLE")"
 if [[ "$CAT_STYLE" == "random" ]]; then
-  STYLES=(persian maine-coon siamese ginger tuxedo calico)
   CAT_STYLE="${STYLES[$((RANDOM % ${#STYLES[@]}))]}"
+else
+  known=0
+  for style in "${STYLES[@]}"; do
+    [[ "$style" == "$CAT_STYLE" ]] && known=1 && break
+  done
+  if [[ "$known" -eq 0 ]]; then
+    echo "catfetch: unknown cat '$CAT_STYLE' (try: catfetch --list-cats)" >&2
+    exit 2
+  fi
 fi
 
 CAT_DIR="$CATS_DIR/$CAT_STYLE"
-if [[ ! -d "$CAT_DIR" ]]; then
-  CAT_DIR="$CATS_DIR/persian"
-fi
-
-mapfile -t FRAMES < <(printf '%s\n' "$CAT_DIR"/frame_*.ansi | sort)
-if [[ ${#FRAMES[@]} -eq 0 ]]; then
+shopt -s nullglob
+FRAME_GLOB=("$CAT_DIR"/frame_*.ansi)
+shopt -u nullglob
+if [[ ${#FRAME_GLOB[@]} -eq 0 ]]; then
   echo "catfetch: no frames found in $CAT_DIR" >&2
   exit 1
 fi
+mapfile -t FRAMES < <(printf '%s\n' "${FRAME_GLOB[@]}" | sort)
 
 # Detect the actual calling shell (since bash wrapper would otherwise shadow PPID)
 ACTUAL_SHELL=""
@@ -117,49 +169,65 @@ if [[ -n "$PARENT_CMD" && "$PARENT_CMD" != "bash" ]]; then
 fi
 
 TMP_CFG=""
+cleanup_tmp_cfg() {
+  [[ -n "$TMP_CFG" ]] && rm -f "$TMP_CFG"
+}
+trap cleanup_tmp_cfg EXIT
 if [[ -n "$ACTUAL_SHELL" && -f "$CONFIG_FILE" ]]; then
   TMP_CFG="$(mktemp --suffix=.jsonc)"
-  sed "s|\"format\": \"{pretty-name} {version}\"|\"format\": \"$ACTUAL_SHELL\"|" "$CONFIG_FILE" > "$TMP_CFG"
+  # Escape sed replacement metacharacters in the detected shell string.
+  ESCAPED_SHELL="${ACTUAL_SHELL//\\/\\\\}"
+  ESCAPED_SHELL="${ESCAPED_SHELL//&/\\&}"
+  ESCAPED_SHELL="${ESCAPED_SHELL//|/\\|}"
+  sed "s|\"format\": \"{pretty-name} {version}\"|\"format\": \"$ESCAPED_SHELL\"|" "$CONFIG_FILE" > "$TMP_CFG"
   CONFIG_FILE="$TMP_CFG"
 fi
 
 if [[ "$ANIMATE" -eq 0 ]]; then
-  exec fastfetch --config "$CONFIG_FILE" \
+  fastfetch --config "$CONFIG_FILE" \
     --logo-type file-raw --logo "${FRAMES[0]}" \
     "${EXTRA_ARGS[@]}"
+  exit $?
 fi
 
 OUTPUT="$(fastfetch --pipe false --config "$CONFIG_FILE" \
   --logo-type file-raw --logo "${FRAMES[0]}" \
   "${EXTRA_ARGS[@]}" | sed -E 's/\(R\)//g; s/ Core\(TM\)//g; s/\(TM\)//g')"
-[[ -n "$TMP_CFG" ]] && rm -f "$TMP_CFG"
+cleanup_tmp_cfg
+TMP_CFG=""
 
 TOTAL_LINES="$(printf '%s\n' "$OUTPUT" | wc -l)"
 printf '%s\n' "$OUTPUT"
 
-# Animate in the background so the shell prompt appears instantly
-(
-  sleep 0.12
-  PROMPT_OFFSET=1
-  if [[ -n "${STARSHIP_SHELL:-}" || "${SHELL:-}" == *fish* ]]; then
-    PROMPT_OFFSET=2
-  fi
-  draw_bg_frame() {
-    local frame_file="$1"
-    local up=$((TOTAL_LINES + PROMPT_OFFSET))
-    local buf=$'\0337\033[?25l'
-    buf+=$'\033['"${up}"$'A\r'
-    while IFS= read -r line; do
-      # Clear 32-col cat area before drawing frame line (stops at col 33, before right panel at col 36)
-      buf+=$'\033[1C                                \033[32D'"${line}"$'\n'
-    done < "$frame_file"
-    buf+=$'\0338\033[?25h'
-    printf '%s' "$buf" > /dev/tty 2>/dev/null || exit 0
-  }
+# Animate in the background so the shell prompt appears instantly.
+# Geometry is fixed by the frames + config logo padding: 1 leading column,
+# a 32-column cat, then the info panel. Every frame row is cleared across
+# exactly those 32 columns so no pixel from a previous frame can linger.
+if [[ ${#FRAMES[@]} -ge 2 ]]; then
+  (
+    sleep 0.12
+    PROMPT_OFFSET=1
+    if [[ -n "${STARSHIP_SHELL:-}" || "${SHELL:-}" == *fish* ]]; then
+      PROMPT_OFFSET=2
+    fi
+    draw_bg_frame() {
+      local frame_file="$1"
+      local up=$((TOTAL_LINES + PROMPT_OFFSET))
+      local buf=$'\0337\033[?25l'
+      buf+=$'\033['"${up}"$'A\r'
+      while IFS= read -r line; do
+        # Clear the 32-col cat area (cols 2..33) before drawing the line;
+        # the right panel starts after the logo padding, untouched.
+        buf+=$'\033[1C                                \033[32D'"${line}"$'\n'
+      done < "$frame_file"
+      buf+=$'\0338\033[?25h'
+      printf '%s' "$buf" > /dev/tty 2>/dev/null || exit 0
+    }
 
-  for f in "${FRAMES[1]}" "${FRAMES[0]}" "${FRAMES[1]}" "${FRAMES[0]}"; do
-    draw_bg_frame "$f"
-    sleep 0.25
-  done
-) </dev/null >/dev/null 2>&1 &
-disown 2>/dev/null || true
+    for f in "${FRAMES[1]}" "${FRAMES[0]}" "${FRAMES[1]}" "${FRAMES[0]}"; do
+      draw_bg_frame "$f"
+      sleep 0.25
+    done
+  ) </dev/null >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+fi
