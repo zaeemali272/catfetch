@@ -1,5 +1,9 @@
 # catfetch
 
+<p align="center">
+  <img src="assets/cats.svg" alt="catfetch — Maine Coon, Siamese, Calico and Ginger Tabby on NixOS" width="100%">
+</p>
+
 Animated pixel-art cat system fetch for Zenith OS (NixOS & Arch Linux), powered by `fastfetch`.
 
 ## Features
@@ -7,6 +11,10 @@ Animated pixel-art cat system fetch for Zenith OS (NixOS & Arch Linux), powered 
 - **Animated:** a short ear-twitch / tail-lift animation plays in place on terminal launch, with `--static` for instant output. Every breed ships 4 frames (idle, twitch, blink, yawn) at a fixed 32-column width, with the breed name centred under the art.
 - **Compact panel:** OS, host, kernel, uptime, shell, WM, terminal, CPU, GPU, and `━─` resource bars for memory, disk and battery, with a small cat palette row at the bottom.
 - **Portable:** distro- and hardware-agnostic (works on NixOS, Arch, Intel, AMD, ARM, and VMs).
+
+<p align="center">
+  <img src="assets/all-breeds.svg" alt="All 25 catfetch breeds" width="100%">
+</p>
 
 ## Usage
 ```bash
